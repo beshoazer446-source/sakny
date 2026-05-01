@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>إدارة الحساب</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+    /* الكلاس ده وظيفته يخفي أي عنصر أول ما أضيفه عليه */
+    .hidden { display: none ; }
+
+    /* لون خلفية الصفحة */
+    body { background-color: #f8f9fa; }
+
+    /* شكل الكارد اللي ماسك الفورم */
+    .card { border-radius: 15px; }
+
+    /* زرار أخضر معمول custom */
+    .btn-custom {
+        background-color: #198754;
+        color: white;
+        border: none;
+    }
+
+    /* لما الماوس يقف على الزرار يغمق شوية */
+    .btn-custom:hover { background-color: #157347; }
+
+    .hidden { display: none; }
+
+    /* شكل الصورة اللي بتظهر preview */
+    #preview {
+        border-radius: 10px;
+        border: 2px solid #ddd;
+    }
+
+    /* مسافة فوق اختيار نوع المستخدم */
+    #roleField { margin-top: 10px; }
+</style>
+</head>
+
+<body>
+
+<div class="container mt-5">
+    <div class="card p-4 shadow">
+
+        <!-- عنوان الصفحة -->
+        <h2 class="text-center mb-4">نظام الحساب</h2>
+
+        <!-- الجزء ده معمول للمستخدم بعد login لكنه hidden حاليا -->
+        <div id="welcomeSection" class="text-center hidden">
+            <h3 id="welcomeMsg" class="mb-4"></h3>
+            <button type="button" id="logoutBtn" class="btn btn-outline-danger w-100">تسجيل خروج</button>
+        </div>
+
+        <div id="authFields"></div>
+
+        <!-- زرين واحد للتسجيل وواحد لتسجيل الدخول -->
+        <div class="text-center mb-3">
+            <button type="button" id="signupBtn" class="btn btn-custom me-2">تسجيل</button>
+            <button type="button" id="loginBtn" class="btn btn-outline-success">دخول</button>
+        </div>
+
+        <!-- اختيار المستخدم مالك ولا مستأجر -->
+        <div id="roleField" class="mb-3 text-center">
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="role" value="owner">
+                <label class="form-check-label">مالك</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="role" value="tenant">
+                <label class="form-check-label">مستأجر</label>
+            </div>
+        </div>
+
+
+        <form id="form">
+
+            <!-- بيانات المستخدم -->
+            <input id="nameField" type="text" class="form-control mb-3" placeholder="الاسم الكامل">
+            <input id="phoneField" type="text" class="form-control mb-3" placeholder="الهاتف">
+            <input id="emailField" type="email" class="form-control mb-3" placeholder="البريد الإلكتروني">
+            <input id="passwordField" type="password" class="form-control mb-3" placeholder="كلمة المرور">
+
+            <!-- رفع صورة الهوية -->
+            <div id="idField">
+                <label>رفع صورة الهوية</label>
+                <input type="file" id="imageInput" hidden>
+                <!-- textbox معمول readonly علشان يعرض اسم الملف بس -->
+                <input type="text" id="imageText" class="form-control mb-3" placeholder="صورة الهوية" readonly>
+            </div>
+
+            <!-- الجزء ده بيظهر لو المستخدم مالك -->
+            <div id="contractField" class="hidden">
+                <label>رفع عقد العقار</label>
+                <input type="file" id="contractInput" hidden>
+                <input type="text" id="contractText" class="form-control mb-3" placeholder="صورة العقد" readonly>
+            </div>
+
+            <!-- مكان عرض الصورة بعد اختيارها -->
+            <img id="preview" width="120" class="d-none mb-3"/>
+
+            <button type="submit" class="btn btn-custom w-100">إرسال</button>
+        </form>
+
+    </div>
+</div>
+
+<script>
+// استنى لحد ما الصفحة كلها تحمل وبعدها شغل الكود
+document.addEventListener("DOMContentLoaded", function () {
+
+    // بمسك كل العناصر اللي هحتاج أتعامل معاها
+    let signupBtn = document.getElementById("signupBtn");
+    let loginBtn = document.getElementById("loginBtn");
+    let nameField = document.getElementById("nameField");
+    let emailField = document.getElementById("emailField");
+    let phoneField = document.getElementById("phoneField");
+    let passwordField = document.getElementById("passwordField");
+    let contractField = document.getElementById("contractField");
+    let idField = document.getElementById("idField");
+    let imageInput = document.getElementById("imageInput");
+    let imageText = document.getElementById("imageText");
+    let contractInput = document.getElementById("contractInput");
+    let contractText = document.getElementById("contractText");
+    let preview = document.getElementById("preview");
+    let form = document.getElementById("form");
+
+    // المتغير ده بيعرفني أنا شغال تسجيل ولا دخول
+    let mode = "signup";
+
+    function showLogin() {
+        // أول ما المستخدم يدوس دخول نحول mode ل login
+        mode = "login";
+
+        // نخفي الحقول اللي login مش محتاجها
+        nameField.classList.add("hidden");
+        emailField.classList.add("hidden");
+        contractField.classList.add("hidden");
+        idField.classList.add("hidden");
+
+        // نغير شكل الأزرار علشان أوضح الحالي
+        signupBtn.classList.replace("btn-custom", "btn-outline-success");
+        loginBtn.classList.replace("btn-outline-success", "btn-custom");
+    }
+
+    function showSignup() {
+        // لما أرجع للتسجيل
+        mode = "signup";
+
+        // نظهر الحقول المطلوبة
+        nameField.classList.remove("hidden");
+        emailField.classList.remove("hidden");
+        idField.classList.remove("hidden");
+
+        // تغيير شكل الأزرار
+        loginBtn.classList.replace("btn-custom", "btn-outline-success");
+        signupBtn.classList.replace("btn-outline-success", "btn-custom");
+    }
+
+    // ربط الزرارين بالفانكشنز
+    signupBtn.onclick = showSignup;
+    loginBtn.onclick = showLogin;
+
+    // أول ما الصفحة تفتح افتح signup تلقائي
+    showSignup();
+
+    // لما يضغط على textbox افتح file input
+    imageText.onclick = () => imageInput.click();
+    contractText.onclick = () => contractInput.click();
+
+    // بعد اختيار صورة
+    imageInput.addEventListener("change", function () {
+        let file = this.files[0]; // أول ملف
+
+        if (file) {
+            imageText.value = file.name; // عرض اسم الصورة
+
+            let reader = new FileReader(); // object لقراءة الملف
+
+            reader.onload = function () {
+                // بعد القراءة اعرض الصورة
+                preview.src = reader.result;
+                preview.classList.remove("d-none");
+            };
+
+            // اقرأ الصورة وحولها data url
+            reader.readAsDataURL(file);
+        }
+    });
+
+    // بعد اختيار العقد اعرض اسمه بس
+    contractInput.addEventListener("change", function () {
+        let file = this.files[0];
+        if (file) contractText.value = file.name;
+    });
+
+    // تابع اختيار role
+    document.querySelectorAll('input[name="role"]').forEach(radio => {
+        radio.addEventListener("change", function () {
+            // لو المستخدم مالك أثناء signup نظهر العقد
+            if (this.value === "owner" && mode === "signup") {
+                contractField.classList.remove("hidden");
+            } else {
+                // غير كده نخفيه
+                contractField.classList.add("hidden");
+            }
+        });
+    });
+
+    // هات المستخدمين من localStorage
+    function getUsers() {
+        return JSON.parse(localStorage.getItem("users")) || [];
+    }
+
+    // خزّن المستخدمين بعد تحويلهم string
+    function saveUsers(users) {
+        localStorage.setItem("users", JSON.stringify(users));
+    }
+
+    // لما المستخدم يعمل submit
+    form.addEventListener("submit", function (e) {
+        e.preventDefault(); // امنع refresh
+
+        // هات القيم من الحقول
+        let name = nameField.value;
+        let email = emailField.value;
+        let phone = phoneField.value;
+        let password = passwordField.value;
+        let users = getUsers();
+
+        // لو login
+        if (mode === "login") {
+            // دور على user مطابق
+            let user = users.find(u => u.phone === phone && u.password === password);
+
+            if (user) {
+                // خزّن المستخدم الحالي
+                localStorage.setItem("currentUser", JSON.stringify(user));
+
+                Swal.fire({
+                    title: "نجاح",
+                    text: `مرحباً بعودتك، ${user.name}`,
+                    icon: "success",
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    // بعد النجاح روح للهوم
+                    window.location.href = "../index.html"; 
+                });
+            } else {
+                // لو البيانات غلط
+                Swal.fire("خطأ", "رقم الهاتف أو كلمة المرور غير صحيحة", "error");
+            }
+
+        } else {
+            // signup logic
+            let roleInput = document.querySelector('input[name="role"]:checked');
+            let role = roleInput ? roleInput.value : null;
+
+            // تأكد الحقول الأساسية موجودة
+            if (!name || !phone || !password || !role) {
+                Swal.fire("خطأ", "جميع الحقول مطلوبة", "error");
+                return;
+            }
+
+            // منع تكرار المستخدم
+            let exists = users.find(u => u.phone === phone);
+            if (exists) {
+                Swal.fire("خطأ", "المستخدم موجود بالفعل", "error");
+                return;
+            }
+
+            // object المستخدم الجديد
+            let newUser = {
+                name, email, phone, password, role,
+                image: imageInput.files[0]?.name || null,
+                contract: contractInput.files[0]?.name || null
+            };
+
+            // ضيف المستخدم للمصفوفة
+            users.push(newUser);
+
+            // احفظ التعديل
+            saveUsers(users);
+
+            Swal.fire("نجاح", "تم إنشاء الحساب! يمكنك تسجيل الدخول الآن.", "success");
+
+            // بعد التسجيل حوّل login
+            showLogin();
+        }
+    });
+});
+</script>
+
+</body>
+</html>
